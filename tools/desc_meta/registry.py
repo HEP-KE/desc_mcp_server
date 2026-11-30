@@ -140,7 +140,7 @@ PACKAGES: dict[str, dict] = {
 }
 
 FAMILIES: dict[str, dict] = {
-    "meta": {"module": "tools.meta", "prefix": "",
+    "meta": {"module": "tools.meta", "modules": ["tools.meta", "tools.desc_meta"], "prefix": "",
              "summary": "discovery, skills, parameter-name conversion"},
     "ccl": {"module": "tools.ccl", "prefix": "ccl_",
             "summary": "pyccl theory predictions: background, P(k), C_ell, xi, halo model, SRD n(z)"},

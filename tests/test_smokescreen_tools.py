@@ -13,7 +13,9 @@ import pytest
 
 pytest.importorskip("smokescreen")
 sacc = pytest.importorskip("sacc")
-pytest.importorskip("firecrown")
+# probe a submodule: the firecrown/ reference clone at the repo root imports as an
+# empty namespace package when the real package is not installed
+pytest.importorskip("firecrown.likelihood")
 
 from tools.common import clone_dir  # noqa: E402
 from tools.firecrown_tools import firecrown_build_likelihood, firecrown_compute_loglike  # noqa: E402

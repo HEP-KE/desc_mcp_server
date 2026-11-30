@@ -247,10 +247,10 @@ def txpipe_generate_pipeline(
     output_dir: Annotated[str, Field(min_length=1, description="Directory for the generated pipeline.yml, config.yml and dependency_report.json (a subdirectory per preset+spec is created).")],
     preset: Annotated[Literal["mock_shear", "source_only", "3x2pt_real", "3x2pt_fourier", "custom"], Field(description="mock_shear: 6-stage smoke test (seconds); source_only: shear-only real-space xi+/- (28 stages); 3x2pt_real: TreeCorr xi+/-, gamma_t, w(theta) with photo-z + maps + randoms (27 stages); 3x2pt_fourier: NaMaster C_ell; custom: explicit `stages`.")] = "3x2pt_real",
     catalog_type: Annotated[Literal["metadetect", "metacal", "lensfit", "mock"], Field(description="Shear catalog flavour -> source selector and base example (metadetect is the CI-tested path).")] = "metadetect",
-    stages: Annotated[list[str | dict], Field(description="custom preset only: stage names or {name, classname, aliases, threads_per_process} entries, in any order (ceci orders by tags).")] = [],
-    inputs: Annotated[dict[str, str], Field(description="Overall inputs tag -> path, overriding the example's (e.g. shear_catalog, photometry_catalog, star_catalog, exposures, flow, fiducial_cosmology). Facility paths for remote runs.")] = {},
-    source_zbin_edges: Annotated[list[float], Field(description="Source tomographic bin edges in z (example: [0.5, 0.7, 0.9, 1.1, 2.0]).")] = [],
-    lens_zbin_edges: Annotated[list[float], Field(description="Lens bin edges in z (example: [0.0, 0.2, 0.4]).")] = [],
+    stages: Annotated[list[str | dict], Field(description="custom preset only: stage names or {name, classname, aliases, threads_per_process} entries, in any order (ceci orders by tags).")] = [],  # noqa: B006 - validate_call copies defaults per call
+    inputs: Annotated[dict[str, str], Field(description="Overall inputs tag -> path, overriding the example's (e.g. shear_catalog, photometry_catalog, star_catalog, exposures, flow, fiducial_cosmology). Facility paths for remote runs.")] = {},  # noqa: B006 - validate_call copies defaults per call
+    source_zbin_edges: Annotated[list[float], Field(description="Source tomographic bin edges in z (example: [0.5, 0.7, 0.9, 1.1, 2.0]).")] = [],  # noqa: B006 - validate_call copies defaults per call
+    lens_zbin_edges: Annotated[list[float], Field(description="Lens bin edges in z (example: [0.0, 0.2, 0.4]).")] = [],  # noqa: B006 - validate_call copies defaults per call
     nside: Annotated[int | None, Field(ge=8, le=8192, description="Healpix nside for all map stages (example tiers 64/128/256; a single value is applied everywhere).")] = None,
     min_sep: Annotated[float | None, Field(gt=0, description="Real-space minimum separation [arcmin] (example 2.5; TXPipe default 0.5).")] = None,
     max_sep: Annotated[float | None, Field(gt=0, description="Real-space maximum separation [arcmin] (example 60; default 300).")] = None,
@@ -265,7 +265,7 @@ def txpipe_generate_pipeline(
     blinding: Annotated[Literal["null", "muir"], Field(description="'null' = TXNullBlinding (copy; for simulations), 'muir' = TXBlinding (Muir et al. parameter-shift blinding, deletes the unblinded sacc).")] = "null",
     include_covariance: Annotated[bool, Field(description="Add the Gaussian covariance stage (TXRealGaussianCovariance / TXFourierGaussianCovariance -> summary_statistics_*.sacc). Slow; the examples leave it out.")] = False,
     allow_mpi: Annotated[bool, Field(description="Keep nprocess>1 entries from the example (needs mpirun + MPI h5py).")] = False,
-    config_overrides: Annotated[dict[str, dict], Field(description="Per-stage config overrides {StageInstance: {option: value}} applied last (see txpipe_describe_stage for option names).")] = {},
+    config_overrides: Annotated[dict[str, dict], Field(description="Per-stage config overrides {StageInstance: {option: value}} applied last (see txpipe_describe_stage for option names).")] = {},  # noqa: B006 - validate_call copies defaults per call
 ) -> ArtifactResult:
     """Compose a runnable TXPipe pipeline.yml + config.yml from a preset (derived from TXPipe's examples) and your overrides, with a dependency report.
 
@@ -364,7 +364,8 @@ def txpipe_validate_pipeline(
         cmd = f"{env.strip().rstrip(';')}; ceci --dry-run {path}"
         try:
             proc = subprocess.run(["bash", "-lc", cmd], cwd=str(base_dir), capture_output=True, text=True, timeout=300)
-            tail = lambda s: "\n".join((s or "").splitlines()[-80:])
+            def tail(s):
+                return "\n".join((s or "").splitlines()[-80:])
             ceci = {"returncode": proc.returncode, "stdout_tail": tail(proc.stdout), "stderr_tail": tail(proc.stderr),
                     "ok": proc.returncode == 0}
         except Exception as exc:  # noqa: BLE001

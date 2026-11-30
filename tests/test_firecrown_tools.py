@@ -13,12 +13,13 @@ import os
 import shutil
 from pathlib import Path
 
-import numpy as np
 import pydantic
 import pytest
 
 pytest.importorskip("sacc")
-pytest.importorskip("firecrown")
+# probe a submodule: the firecrown/ reference clone at the repo root imports as an
+# empty namespace package when the real package is not installed
+pytest.importorskip("firecrown.likelihood")
 
 from tools.common import clone_dir  # noqa: E402
 from tools.cosmology import CosmologyParams  # noqa: E402
@@ -126,9 +127,9 @@ def test_theory_vector_and_closure(experiment, work):
     assert m["n_data"] == 457 and m["sacc_file"] and Path(m["sacc_file"]).is_file()
     # closure: likelihood of the noiseless realization at the same point is exactly zero chi2
     b = firecrown_build_likelihood(output_dir=str(out), sacc_path=m["sacc_file"], name="closure")
-    l = firecrown_compute_loglike(output_dir=str(out), experiment_yaml=b.metadata["experiment_yaml"],
-                                  nuisance=FIDUCIAL, plot=False)
-    assert abs(l.metadata["chi2"]) < 1e-6
+    ll = firecrown_compute_loglike(output_dir=str(out), experiment_yaml=b.metadata["experiment_yaml"],
+                                   nuisance=FIDUCIAL, plot=False)
+    assert abs(ll.metadata["chi2"]) < 1e-6
     noisy = firecrown_theory_data_vector(output_dir=str(out), experiment_yaml=experiment.metadata["experiment_yaml"],
                                          nuisance=FIDUCIAL, add_noise=True, seed=3, plot=False)
     assert noisy.metadata["sacc_file"] != m["sacc_file"]
@@ -292,7 +293,6 @@ def test_background_chain_cancel(experiment, work):
 
 def test_inner_chain_file_locking_switch(experiment, work, monkeypatch):
     pytest.importorskip("cobaya")
-    import os
 
     from tools.inner import firecrown_chain as inner
 

@@ -365,7 +365,7 @@ def _plot_theory_vs_data(path: Path, stats: list[dict], title: str) -> None:
         for ax in axes.ravel():
             ax.set_visible(False)
         r0 = 0
-        for (dtype, group), nr in zip(by_type.items(), rows_per_type):
+        for (dtype, group), nr in zip(by_type.items(), rows_per_type, strict=False):
             for j, st in enumerate(group):
                 ax = axes[r0 + j // ncol, j % ncol]
                 ax.set_visible(True)
@@ -467,10 +467,10 @@ def firecrown_build_likelihood(
     output_dir: Annotated[str, Field(min_length=1)],
     sacc_path: Annotated[str, Field(min_length=1, description="sacc file with src{i}/lens{i} NZ tracers and a covariance (sacc_prepare_for_firecrown / sacc_attach_gaussian_covariance first if needed).")],
     correlation_space: Annotated[Literal["auto", "real", "harmonic"], Field(description="'auto' detects from the data types (xi -> real, cl -> harmonic).")] = "auto",
-    wl_per_bin: Annotated[list[str], Field(description=f"Per-bin weak-lensing systematics factories: {WL_PER_BIN}.")] = ["MultiplicativeShearBiasFactory", "PhotoZShiftFactory"],
-    wl_global: Annotated[list[str], Field(description=f"Global weak-lensing systematics: {WL_GLOBAL} (LinearAlignment = NLA IA with ia_bias, alphaz, z_piv).")] = ["LinearAlignmentSystematicFactory"],
-    nc_per_bin: Annotated[list[str], Field(description=f"Per-bin number-counts systematics: {NC_PER_BIN} ({{tracer}}_bias is always present).")] = ["PhotoZShiftFactory"],
-    nc_global: Annotated[list[str], Field(description=f"Global number-counts systematics: {NC_GLOBAL}.")] = [],
+    wl_per_bin: Annotated[list[str], Field(description=f"Per-bin weak-lensing systematics factories: {WL_PER_BIN}.")] = ["MultiplicativeShearBiasFactory", "PhotoZShiftFactory"],  # noqa: B006 - validate_call copies defaults per call
+    wl_global: Annotated[list[str], Field(description=f"Global weak-lensing systematics: {WL_GLOBAL} (LinearAlignment = NLA IA with ia_bias, alphaz, z_piv).")] = ["LinearAlignmentSystematicFactory"],  # noqa: B006 - validate_call copies defaults per call
+    nc_per_bin: Annotated[list[str], Field(description=f"Per-bin number-counts systematics: {NC_PER_BIN} ({{tracer}}_bias is always present).")] = ["PhotoZShiftFactory"],  # noqa: B006 - validate_call copies defaults per call
+    nc_global: Annotated[list[str], Field(description=f"Global number-counts systematics: {NC_GLOBAL}.")] = [],  # noqa: B006 - validate_call copies defaults per call
     include_rsd: Annotated[bool, Field(description="Redshift-space distortions in the number-counts tracer.")] = False,
     ia_alphag: Annotated[float | None, Field(description="Fixed growth exponent alphag of the linear-alignment model (1.0 = DES/firecrown default); None makes it a free parameter 'alphag'.")] = 1.0,
     require_nonlinear_pk: Annotated[bool, Field(description="Use the nonlinear P(k) (halofit); required for 3x2pt.")] = True,
@@ -627,7 +627,7 @@ def firecrown_compute_loglike(
     output_dir: Annotated[str, Field(min_length=1)],
     experiment_yaml: Annotated[str, Field(min_length=1, description="From firecrown_build_likelihood.")],
     cosmology: Annotated[CosmologyParams | None, Field(description="Cosmology (None = vanilla LCDM: Omega_c 0.25, Omega_b 0.05, h 0.67, n_s 0.96, sigma8 0.81).")] = None,
-    nuisance: Annotated[dict[str, float], Field(description="Nuisance values by firecrown name (lens0_bias, src0_delta_z, src0_mult_bias, ia_bias, ...); unspecified mult_bias/ia_bias/delta_z take NEUTRAL values (0; no systematic), other unspecified ones firecrown's defaults (e.g. {tracer}_bias 1.5) - see metadata.warnings.")] = {},
+    nuisance: Annotated[dict[str, float], Field(description="Nuisance values by firecrown name (lens0_bias, src0_delta_z, src0_mult_bias, ia_bias, ...); unspecified mult_bias/ia_bias/delta_z take NEUTRAL values (0; no systematic), other unspecified ones firecrown's defaults (e.g. {tracer}_bias 1.5) - see metadata.warnings.")] = {},  # noqa: B006 - validate_call copies defaults per call
     plot: Annotated[bool, Field(description="Write a theory-vs-data PNG per statistic.")] = True,
     env_setup: Annotated[str | None, Field(description="Remote runs only, OPTIONAL override: a shell snippet activating a facility-resident environment to use INSTEAD of the pack's own lock environment (which the engine builds on the node by default). Leave empty.")] = None,
     sacc_remote_path: Annotated[str | None, Field(description="Remote runs only: facility path of the sacc file (else it is shipped inline).")] = None,
@@ -700,7 +700,7 @@ def firecrown_compute_loglike(
     msg = (f"loglike = {r['loglike']:.3f}, chi2 = {r['chi2']:.2f} for n_data = {n_data} "
            f"(chi2/n = {r['chi2'] / n_data:.3f}) at {spec.label()}"
            + (f", on {computed_on}" if computed_on != "local" else "") + ". "
-           + (f"Worst statistics by chi2_block/n: " + ", ".join(
+           + ("Worst statistics by chi2_block/n: " + ", ".join(
                f"{w['data_type'].replace('galaxy_', '')} {w['tracer1']}-{w['tracer2']} ({w['chi2_block']:.1f}/{w['n']})"
                for w in worst) + ". " if worst else "")
            + (" ".join(warns) if warns else ""))
@@ -721,7 +721,7 @@ def firecrown_theory_data_vector(
     output_dir: Annotated[str, Field(min_length=1)],
     experiment_yaml: Annotated[str, Field(min_length=1)],
     cosmology: CosmologyParams | None = None,
-    nuisance: Annotated[dict[str, float], Field(description="Nuisance values by firecrown name.")] = {},
+    nuisance: Annotated[dict[str, float], Field(description="Nuisance values by firecrown name.")] = {},  # noqa: B006 - validate_call copies defaults per call
     write_sacc: Annotated[bool, Field(description="Write a sacc copy whose data vector is the theory (or a noisy draw).")] = True,
     add_noise: Annotated[bool, Field(description="Draw the realization from the covariance (Cholesky) instead of the noiseless theory.")] = False,
     seed: Annotated[int | None, Field(ge=0, description="Seed for the noisy draw.")] = None,
@@ -829,7 +829,7 @@ def firecrown_scan_loglike(
     max_value: float | None = None,
     n_points: Annotated[int, Field(ge=3, le=200)] = 11,
     cosmology: Annotated[CosmologyParams | None, Field(description="Fixed cosmology for the other parameters.")] = None,
-    nuisance: Annotated[dict[str, float], Field(description="Fixed nuisance values.")] = {},
+    nuisance: Annotated[dict[str, float], Field(description="Fixed nuisance values.")] = {},  # noqa: B006 - validate_call copies defaults per call
     plot: bool = True,
     env_setup: Annotated[str | None, Field(description="Remote runs only, OPTIONAL override: a facility-resident environment instead of the pack's lock environment. Leave empty.")] = None,
     sacc_remote_path: str | None = None,
@@ -871,7 +871,7 @@ def firecrown_scan_loglike(
                                   env_setup, 3600, exp_path, sacc_remote_path)
     ll = np.array([r["loglike"] if r["loglike"] is not None else np.nan for r in res["results"]], float)
     chi2 = np.array([r["chi2"] if r["chi2"] is not None else np.nan for r in res["results"]], float)
-    errors = [(float(v), r["error"]) for v, r in zip(grid, res["results"]) if r.get("error")]
+    errors = [(float(v), r["error"]) for v, r in zip(grid, res["results"], strict=False) if r.get("error")]
     if not np.isfinite(chi2).any():
         raise RuntimeError(f"no finite likelihood on the grid; first error: {errors[0] if errors else 'unknown'}")
     dchi2 = chi2 - np.nanmin(chi2)
@@ -1068,7 +1068,7 @@ def _trace_plot(chain_txt: Path, names: list[str], means: dict, path: Path, titl
     with plt.rc_context(rc_params(10)):
         fig, axes = plt.subplots(len(colidx), 1, figsize=(6.4, 1.8 * len(colidx) + 0.6),
                                  squeeze=False, constrained_layout=True, sharex=True)
-        for ax, (n, j) in zip(axes[:, 0], colidx.items()):
+        for ax, (n, j) in zip(axes[:, 0], colidx.items(), strict=False):
             ax.plot(np.arange(len(arr)), arr[:, j], "-", color=PALETTE[0], lw=0.9)
             if n in means:
                 ax.axhline(means[n], color=PALETTE[1], ls="--", lw=1.0)
@@ -1186,7 +1186,7 @@ def firecrown_run_chain(
     experiment_yaml: Annotated[str, Field(min_length=1)],
     priors: Annotated[dict[str, dict[str, float]], Field(description="Sampled parameters with uniform priors: {'sigma8': {'min': 0.6, 'max': 1.0, 'ref': 0.81, 'proposal': 0.02}, 'Omega_c': {...}} (ref/proposal optional).")],
     cosmology: Annotated[CosmologyParams | None, Field(description="Fixed values for cosmology parameters that are not sampled.")] = None,
-    nuisance: Annotated[dict[str, float], Field(description="Fixed nuisance values (unsampled ones take firecrown defaults).")] = {},
+    nuisance: Annotated[dict[str, float], Field(description="Fixed nuisance values (unsampled ones take firecrown defaults).")] = {},  # noqa: B006 - validate_call copies defaults per call
     max_samples: Annotated[int, Field(ge=4, le=200000, description="Cobaya mcmc max_samples (accepted steps). Small by default: ~0.4 s per step locally for DES-Y1 3x2pt.")] = 200,
     rminus1_stop: Annotated[float, Field(gt=0.0, le=1.0, description="Gelman-Rubin R-1 stopping criterion.")] = 0.05,
     seed: Annotated[int | None, Field(ge=0)] = None,

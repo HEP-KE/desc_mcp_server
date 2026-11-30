@@ -7,9 +7,9 @@ name = "desc-mcp-server"
 version = "0.1.0"
 description = "MCP server exposing the LSST DESC cosmology stack (CCL, sacc, firecrown, augur, TXPipe, TJPCov, NaMaster, Smokescreen) as agent tools, with HPC dispatch via hep-genesis."
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.11"
 # The DESC packages (pyccl, sacc, firecrown, augur, tjpcov, ceci) are managed by
-# scripts/setup_env.sh (conda-forge only; firecrown/numcosmo are not on PyPI) —
+# scripts/env.sh (micromamba, conda-forge; firecrown/numcosmo are not on PyPI) -
 # see ENVIRONMENT.md. Listed here are only the server's own direct needs.
 dependencies = [
     "mcp[cli]>=1.27,<2",
@@ -21,11 +21,23 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "anyio"]
+dev = ["pytest", "anyio", "ruff"]
+# The pip-installable slice of the DESC stack (wheels on PyPI): enables the
+# ccl_* and sacc_* families in the uv .venv. The full stack (firecrown, augur,
+# tjpcov, NaMaster, Smokescreen) is conda-forge only - see ENVIRONMENT.md.
+ccl = ["pyccl>=3.3,<3.4", "sacc>=2.4", "camb>=1.5,<2", "h5py", "astropy"]
+# hpc = ["hep-genesis[iri]"]  # server-side dispatch: pip install -e <hep-genesis-agent>/backend[iri]
 
 [tool.mcp-server]
+name = "DESC Cosmology MCP Server"
+skill_prefix = "desc"
+port = 8004
+hpc = true
+tags = ["analysis", "cosmology"]
+instructions_file = "mcp_server/INSTRUCTIONS.md"
 tool_modules = [
     "tools.meta",
+    "tools.desc_meta",
     "tools.ccl",
     "tools.sacc_tools",
     "tools.firecrown_tools",
@@ -44,3 +56,15 @@ include = ["mcp_server*", "tools*"]
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+markers = [
+    "network: needs internet (deselect with -m 'not network')",
+    "slow: takes more than ~30 s (deselect with -m 'not slow')",
+]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["CCL", "CCLX", "TXPipe", "firecrown", "augur", "external", ".mcp-env", ".micromamba", "notes"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]
+ignore = ["E501", "B008"]

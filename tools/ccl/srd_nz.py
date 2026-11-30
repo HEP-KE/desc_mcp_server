@@ -123,7 +123,7 @@ def srd_sample(forecast_year: int, sample: str, z_max: float = 3.5, n_z: int = 5
     else:
         edges = equal_number_edges(z, nz_total, n_bins)
     raw = [photoz_bin(z, nz_total, lo, hi, p["sigma_z"], p["z_bias"])
-           for lo, hi in zip(edges[:-1], edges[1:])]
+           for lo, hi in zip(edges[:-1], edges[1:], strict=False)]
     fractions = np.array([np.trapezoid(b, x=z) for b in raw])
     bins = [normalize(z, b) if normalize_bins else b for b in raw]
     centers = [mean_z(z, b) for b in bins]

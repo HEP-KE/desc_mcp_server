@@ -22,7 +22,7 @@ def lock():
 
 
 def _spec_name(spec: str) -> str:
-    return re.split(r"[<>=!~ @\[]", spec.strip(), 1)[0].lower()
+    return re.split(r"[<>=!~ @\[]", spec.strip(), maxsplit=1)[0].lower()
 
 
 def _specs(path):

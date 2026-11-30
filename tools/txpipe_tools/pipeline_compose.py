@@ -477,7 +477,7 @@ def validate(pipeline: dict, base_dir: Path | None = None) -> dict:
     for name in order:
         e, rec = by_name[name]
         ins, outs = {}, {}
-        for tag, ftype in rec["inputs"]:
+        for tag, _ftype in rec["inputs"]:
             atag = _aliased(e, tag)
             if atag in paths:
                 ins[atag] = paths[atag]
