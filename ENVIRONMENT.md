@@ -13,6 +13,35 @@ shadows the installed `pyccl`). To change a version: edit `environment.yml`,
 `bash scripts/env.sh --relock` (needs conda or mamba on PATH for the solve, and
 `uv`), commit both files.
 
+## Two environments: `.mcp-env` (of record) and `.venv` (uv, light)
+
+The HEP-KE MCP server standard gives every server a uv-managed `.venv`
+built from the committed `uv.lock` (`uv sync --extra dev`), and
+`run_server.sh` / `.mcp.json` launch that `.venv`. For this server that
+environment can only ever be a **slice** of the stack:
+
+| | `.mcp-env/` (micromamba, `scripts/env.sh`) | `.venv/` (uv, `uv.lock`) |
+|---|---|---|
+| Role | environment of record: every tool family, the dispatch pack's node environment, the container image | CI, the generic contract/smoke tests, the light tools |
+| Built from | `tools/env/conda-lock.yml` (conda-forge) | `pyproject.toml` + `uv.lock` (PyPI) |
+| DESC packages | all (pyccl, camb, sacc, firecrown, augur, tjpcov, NaMaster, Smokescreen, ceci, cobaya ...) | none by default; `uv sync --extra ccl` adds pyccl + camb + sacc (+ h5py, astropy) |
+| Tool families that work | all ten | meta, dispatch, txpipe composition (with the clone), and with `--extra ccl` also `ccl_*` and `sacc_*` |
+| Tests | `.mcp-env/bin/python -m pytest -q` runs everything | the same suite; tests whose package is missing skip (`importorskip`) |
+
+Why the full stack cannot be a uv environment: `firecrown` (and the
+`numcosmo` / `lsstdesc-crow` it needs at import), `tjpcov`, `namaster`
+(`pymaster` with its C/healpix/FFTW libraries) and `cosmosis` are published
+on conda-forge only, or need compiled system libraries that have no PyPI
+wheels; augur and Smokescreen are built from the clones against that conda
+stack. `pyccl` 3.3.x itself does ship PyPI wheels (cp311-cp314, macOS arm64 and
+manylinux x86_64), which is why the `ccl` extra resolves with uv.
+
+Which one to launch: an agent client that needs the science tools (almost
+always) must run `.mcp-env/bin/python -m mcp_server` (see README, "Connect a
+client"); `./run_server.sh` (the generic launcher) always uses `.venv` and
+then answers firecrown/augur/TJPCov/NaMaster/Smokescreen calls with an
+"install the DESC stack" error.
+
 ## What's installed and verified working (2026-10-07, macOS arm64)
 
 | Package | Version | Source | Role |
