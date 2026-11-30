@@ -72,7 +72,6 @@ def firecrown_loglike():
 
 
 def augur_import():
-    import augur
     from augur.analyze import Analyze  # noqa: F401
     from augur.generate import generate  # noqa: F401
     import importlib.metadata as md

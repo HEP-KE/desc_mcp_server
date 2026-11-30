@@ -177,7 +177,7 @@ Nothing beyond pyccl exists locally; a new env is required regardless.
 **hep-genesis-agent**: `/Users/nesar/Projects/Tutorials/HEPKE/hep-genesis-agent`
 (backend package `/Users/nesar/Projects/Tutorials/HEPKE/hep-genesis-agent/backend/src/hep_genesis/__init__.py`,
 version 0.3.12, editable-installed in env `hep-genesis`). Dispatch template:
-`/Users/nesar/Projects/Tutorials/cosmic_emulator_server` (branch `dispatch`, `mcp_server/dispatch.py`
+`/Users/nesar/Projects/Tutorials/cosmo-emulator-server` (branch `dispatch`, `mcp_server/dispatch.py`
 imports `hep_genesis` lazily only when `set_dispatch("polaris"|"perlmutter")` is called; install with
 `pip install -e <hep-genesis-agent>/backend[iri]` into the server env).
 

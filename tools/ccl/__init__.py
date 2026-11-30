@@ -26,11 +26,10 @@ from ..common import (ArtifactResult, downsample_columns, get_cached, optional_i
                       write_json, z_to_a)
 from ..cosmology import CosmologyParams
 from ..plotting import LINESTYLES, PALETTE, rc_params
-from .kernels import (BASE_PIP_DEPS, DISPATCH_PIP_DEPS, EMULATOR_BOXES, build_tracer,
-                      emulator_box_check)
+from .kernels import BASE_PIP_DEPS, DISPATCH_PIP_DEPS, emulator_box_check
 from .kernels import compute_angular_cls as _cls_kernel
 from .kernels import compute_matter_pk as _pk_kernel
-from .srd_nz import FORECAST_YEARS, SRD_PARAMS, SRD_REFERENCE, mean_z, srd_sample
+from .srd_nz import SRD_REFERENCE, mean_z, srd_sample
 
 __all__ = ["ccl_describe_cosmology", "ccl_background", "ccl_matter_pk", "ccl_lsst_srd_nz",
            "ccl_angular_cls", "ccl_correlation_functions", "ccl_correlation_3d",
@@ -412,18 +411,25 @@ def ccl_background(
             fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4.2), layout="constrained")
             for i, (lab, y) in enumerate([("chi (comoving)", chi), ("D_A", D_A), ("D_L", D_L)]):
                 ax1.plot(z, y, color=PALETTE[i], linestyle=LINESTYLES[i], label=lab)
-            ax1.set_xlabel("z"); ax1.set_ylabel("distance [Mpc]"); ax1.legend(fontsize=9)
+            ax1.set_xlabel("z")
+            ax1.set_ylabel("distance [Mpc]")
+            ax1.legend(fontsize=9)
             if log_z:
-                ax1.set_xscale("log"); ax1.set_yscale("log")
+                ax1.set_xscale("log")
+                ax1.set_yscale("log")
             ax2.plot(z, growth, color=PALETTE[0], label="D(z)/D(0)")
             ax2.plot(z, f, color=PALETTE[1], linestyle="--", label="f = dlnD/dlna")
             ax2.plot(z, E, color=PALETTE[2], linestyle="-.", label="E(z) = H/H0")
-            ax2.set_xlabel("z"); ax2.set_ylabel("growth / expansion"); ax2.set_yscale("log"); ax2.legend(fontsize=9)
+            ax2.set_xlabel("z")
+            ax2.set_ylabel("growth / expansion")
+            ax2.set_yscale("log")
+            ax2.legend(fontsize=9)
             if log_z:
                 ax2.set_xscale("log")
             fig.suptitle(label, fontsize=11)
             png = path.with_suffix(".png")
-            fig.savefig(png, bbox_inches="tight", facecolor="white"); plt.close(fig)
+            fig.savefig(png, bbox_inches="tight", facecolor="white")
+            plt.close(fig)
         files.append(str(png))
     i1 = int(np.argmin(np.abs(z - 1.0)))
     metadata = {"cosmology": spec.firecrown_params(), "label": spec.label(), "z_range": [float(z_min), float(z_max)],
@@ -782,7 +788,7 @@ def ccl_correlation_3d(
     r_max: Annotated[float, Field(le=1000.0, description="in r_units")] = 200.0,
     n_r: Annotated[int, Field(ge=4, le=1000)] = 50,
     r_units: Annotated[Literal["Mpc/h", "Mpc"], Field(description="Separation units (CCL native is Mpc).")] = "Mpc/h",
-    multipoles: Annotated[list[Literal[0, 2, 4]], Field(description="Redshift-space multipoles xi_l to compute (Kaiser, beta = f/b).")] = [0, 2, 4],
+    multipoles: Annotated[list[Literal[0, 2, 4]], Field(description="Redshift-space multipoles xi_l to compute (Kaiser, beta = f/b).")] = [0, 2, 4],  # noqa: B006 - validate_call copies defaults per call
     galaxy_bias: Annotated[float, Field(gt=0.0, description="Linear bias b for beta = f(z)/b when beta is None.")] = 1.0,
     beta: Annotated[float | None, Field(description="RSD parameter f/b; None -> f(z)/galaxy_bias from the growth rate.")] = None,
     use_linear_pk: Annotated[bool, Field(description="Use the linear P(k) (BAO-scale theory) instead of the nonlinear one.")] = False,
@@ -872,7 +878,7 @@ def _halo_ingredients(mass_def: str, mass_function: str, halo_bias: str, concent
 def ccl_halo_mass_function(
     output_dir: Annotated[str, Field(min_length=1)],
     cosmology: CosmologyParams | None = None,
-    z_list: Annotated[list[float], Field(min_length=1, max_length=10, description="Redshifts (one column set per z).")] = [0.0],
+    z_list: Annotated[list[float], Field(min_length=1, max_length=10, description="Redshifts (one column set per z).")] = [0.0],  # noqa: B006 - validate_call copies defaults per call
     log10M_min: Annotated[float, Field(ge=8.0, le=16.0)] = 11.0,
     log10M_max: Annotated[float, Field(ge=8.0, le=17.0)] = 15.5,
     n_M: Annotated[int, Field(ge=4, le=500)] = 50,
@@ -956,7 +962,7 @@ def ccl_halo_model_pk(
     n_k: Annotated[int, Field(ge=4, le=1000)] = 100,
     k_units: KUnits = "h/Mpc",
     profile: Annotated[Literal["nfw", "hod"], Field(description="'nfw': matter P(k) (NFW, truncated at R_Delta); 'hod': galaxy P(k) with an HOD (Profile2ptHOD for the 1-halo central-satellite term).")] = "nfw",
-    hod_params: Annotated[dict[str, float], Field(description="HaloProfileHOD kwargs: log10Mmin_0=12, siglnM_0=0.4, log10M0_0=7, log10M1_0=13.3, alpha_0=1, fc_0=1, bg_0=1, bmax_0=1 (+ _p redshift slopes, a_pivot).")] = {},
+    hod_params: Annotated[dict[str, float], Field(description="HaloProfileHOD kwargs: log10Mmin_0=12, siglnM_0=0.4, log10M0_0=7, log10M1_0=13.3, alpha_0=1, fc_0=1, bg_0=1, bmax_0=1 (+ _p redshift slopes, a_pivot).")] = {},  # noqa: B006 - validate_call copies defaults per call
     mass_def: str = "200m",
     mass_function: Literal["Press74", "Sheth99", "Jenkins01", "Tinker08", "Tinker10", "Angulo12", "Watson13", "Despali16", "Bocquet16"] = "Tinker08",
     halo_bias: Literal["Sheth99", "Sheth01", "Bhattacharya11", "Tinker10"] = "Tinker10",
@@ -1050,11 +1056,11 @@ def ccl_baryon_boost(
     k_max: Annotated[float, Field(gt=0.0)] = 20.0,
     n_k: Annotated[int, Field(ge=4, le=1000)] = 100,
     k_units: KUnits = "h/Mpc",
-    models: Annotated[list[BaryonModel], Field(min_length=1, description="'schneider15' (BCM), 'vandaalen19' (fbar fit, k<=1 h/Mpc, z=0), 'hmcode2020' (CAMB HMcode-2020 feedback/no-feedback ratio, needs camb), 'bacco' (needs baccoemu, z<=1.5).")] = ["schneider15", "vandaalen19", "hmcode2020"],
-    schneider15_params: Annotated[dict[str, float], Field(description="log10Mc=14.079, eta_b=0.5, k_s=55.0 [h/Mpc]")] = {},
+    models: Annotated[list[BaryonModel], Field(min_length=1, description="'schneider15' (BCM), 'vandaalen19' (fbar fit, k<=1 h/Mpc, z=0), 'hmcode2020' (CAMB HMcode-2020 feedback/no-feedback ratio, needs camb), 'bacco' (needs baccoemu, z<=1.5).")] = ["schneider15", "vandaalen19", "hmcode2020"],  # noqa: B006 - validate_call copies defaults per call
+    schneider15_params: Annotated[dict[str, float], Field(description="log10Mc=14.079, eta_b=0.5, k_s=55.0 [h/Mpc]")] = {},  # noqa: B006 - validate_call copies defaults per call
     vandaalen19_fbar: Annotated[float, Field(ge=0.0, le=1.0, description="Baryon fraction in 500c halos relative to cosmic, vanDaalen19.")] = 0.7,
     hmcode_logT_AGN: Annotated[float, Field(ge=7.0, le=8.5)] = 7.8,
-    bacco_params: Annotated[dict[str, float], Field(description="BaccoemuBaryons kwargs: log10_M_c, log10_eta, log10_beta, log10_M1_z0_cen, log10_theta_out, log10_theta_inn, log10_M_inn")] = {},
+    bacco_params: Annotated[dict[str, float], Field(description="BaccoemuBaryons kwargs: log10_M_c, log10_eta, log10_beta, log10_M1_z0_cen, log10_theta_out, log10_theta_inn, log10_M_inn")] = {},  # noqa: B006 - validate_call copies defaults per call
     make_plot: bool = True,
     return_data: bool = False,
 ) -> ArtifactResult:
@@ -1102,9 +1108,9 @@ def ccl_baryon_boost(
                 kw["matter_power_spectrum"] = "camb"
                 kw["transfer_function"] = "boltzmann_camb"  # CCL needs CAMB's transfer for its nonlinear P(k)
                 kw.pop("extra_parameters", None)
-                c_fb = get_cached(f"ccl_hmcode_fb_{base.slug()}_{hmcode_logT_AGN}", lambda: ccl.Cosmology(
+                c_fb = get_cached(f"ccl_hmcode_fb_{base.slug()}_{hmcode_logT_AGN}", lambda kw=kw: ccl.Cosmology(
                     **kw, extra_parameters={"camb": {"halofit_version": "mead2020_feedback", "HMCode_logT_AGN": hmcode_logT_AGN, "kmax": 20.0}}))
-                c_dmo = get_cached(f"ccl_hmcode_dmo_{base.slug()}", lambda: ccl.Cosmology(
+                c_dmo = get_cached(f"ccl_hmcode_dmo_{base.slug()}", lambda kw=kw: ccl.Cosmology(
                     **kw, extra_parameters={"camb": {"halofit_version": "mead2020", "kmax": 20.0}}))
                 columns["boost_hmcode2020"] = ccl.nonlin_matter_power(c_fb, k_ccl, a) / ccl.nonlin_matter_power(c_dmo, k_ccl, a)
                 notes[m] = f"CAMB HMcode-2020 feedback (logT_AGN={hmcode_logT_AGN}) / HMcode-2020 no feedback"

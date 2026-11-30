@@ -11,8 +11,10 @@ import sys
 import numpy as np
 import pytest
 
-pytest.importorskip("augur")
-pytest.importorskip("firecrown")
+# probe a submodule: the augur/ and firecrown/ reference clones at the repo root
+# import as empty namespace packages when the real packages are not installed
+pytest.importorskip("augur.analyze")
+pytest.importorskip("firecrown.likelihood")
 
 from tools.augur_tools import (  # noqa: E402
     augur_compute_fisher, augur_generate_forecast_config, augur_generate_synthetic_datavector,

@@ -6,7 +6,8 @@ import pytest
 
 from tools.cosmology import CosmologyParams, PRESETS
 from tools.envkernel import ENV_SETUP_CANDIDATES, run_in_env
-from tools.meta import convert_cosmology_names, list_desc_packages, list_desc_skills, load_desc_skill
+from tools.desc_meta import convert_cosmology_names, list_desc_packages
+from tools.meta import list_desc_skills, load_desc_skill
 
 
 def test_cosmology_presets_and_views():
@@ -61,7 +62,7 @@ def test_env_kernel_failure_is_error_string(tmp_path):
 def test_env_candidates_hold_no_identity():
     blob = json.dumps(ENV_SETUP_CANDIDATES)
     assert "nesar" not in blob.lower()
-    for site, cands in ENV_SETUP_CANDIDATES.items():
+    for cands in ENV_SETUP_CANDIDATES.values():
         for c in cands:
             assert {"name", "env_setup", "provides", "suitable_for"} <= set(c)
 

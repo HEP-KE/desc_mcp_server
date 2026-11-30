@@ -8,7 +8,6 @@ client's ``env_setup`` on a facility (mcp_server.dispatch.run_env_kernel).
 """
 
 import copy
-import json
 import os
 from pathlib import Path
 from typing import Annotated, Literal
@@ -213,7 +212,7 @@ def _write_fisher_csv(path: Path, names: list[str], F: np.ndarray, fiducials: li
                       priors: dict, label: str, extra: list[str]) -> None:
     header = [f"label: {label}", "quantity: fisher_matrix",
               f"params: {','.join(names)}", "units: (parameter units)^-2; rows/columns in params order"]
-    header += [f"fiducial_{n}: {v:.10g}" for n, v in zip(names, fiducials)]
+    header += [f"fiducial_{n}: {v:.10g}" for n, v in zip(names, fiducials, strict=False)]
     header += [f"prior_{n}: {priors[n]:.6g}" for n in names if n in priors]
     header += extra
     cols = {"param": list(names)}
@@ -233,7 +232,7 @@ def read_fisher_csv(path_str: str) -> tuple[list[str], np.ndarray, dict, dict]:
     lines = path.read_text(encoding="utf-8").splitlines()
     header: dict[str, str] = {}
     i = 0
-    for i, line in enumerate(lines):
+    for i, line in enumerate(lines):  # noqa: B007 - i is used after the loop
         if not line.startswith("#"):
             break
         key, _, value = line.lstrip("# ").partition(":")
@@ -532,7 +531,7 @@ def _validate(cfg: dict) -> tuple[list[str], list[str], dict]:
             if len(comb) != 2:
                 errors.append(f"statistics.{key}: tracer comb {comb} must have two indices")
                 continue
-            for idx, kind in zip(comb, (k1, k2)):
+            for idx, kind in zip(comb, (k1, k2), strict=False):
                 if kind not in nbins:
                     errors.append(f"statistics.{key} needs a '{'sources' if kind == 'src' else 'lenses'}' section")
                 elif not (0 <= int(idx) < nbins[kind]):
@@ -1111,7 +1110,7 @@ def _plot_datavector(rows: list[dict], path: Path, title: str) -> None:
     with plt.rc_context(rc_params(11)):
         fig, axes = plt.subplots(1, len(stats), figsize=(5.2 * len(stats), 4.2), constrained_layout=True,
                                  squeeze=False)
-        for ax, stat in zip(axes[0], stats):
+        for ax, stat in zip(axes[0], stats, strict=False):
             pairs = sorted({(r["tr1"], r["tr2"]) for r in rows if r["stat"] == stat})
             for k, (t1, t2) in enumerate(pairs):
                 sel = [r for r in rows if r["stat"] == stat and r["tr1"] == t1 and r["tr2"] == t2]
@@ -1317,9 +1316,9 @@ def augur_compute_fisher(
     files.append(str(d_path))
 
     cosmo_fid = dict(cfg.get("cosmo") or {})
-    fom = {"params": names, "fiducials": dict(zip(names, fid)),
-           "sigma_no_prior": dict(zip(names, map(float, sig))),
-           "sigma_with_prior": dict(zip(names, map(float, sig_p))) if sig_p is not None else None,
+    fom = {"params": names, "fiducials": dict(zip(names, fid, strict=False)),
+           "sigma_no_prior": dict(zip(names, map(float, sig), strict=False)),
+           "sigma_with_prior": dict(zip(names, map(float, sig_p), strict=False)) if sig_p is not None else None,
            "priors": priors, "no_prior": _fom_block(F, names) if pos_def else None,
            "with_prior": _fom_block(Fp, names) if Fp is not None else None,
            "fom_definition": "DETF: 1/sqrt(det Cov(w0,wa)) with Cov = F^-1 marginalised over all other "
@@ -1342,15 +1341,15 @@ def augur_compute_fisher(
                               f"bias_params: {b['bias_params']}"],
                      {"param": names, "fiducial": fid, "bias": [float(x) for x in shift],
                       "sigma_no_prior": [float(s) for s in sig],
-                      "bias_over_sigma": [float(x / s) if s > 0 else float("nan") for x, s in zip(shift, sig)]})
+                      "bias_over_sigma": [float(x / s) if s > 0 else float("nan") for x, s in zip(shift, sig, strict=False)]})
         files.append(str(b_path))
-        bias_meta = {"bias_params": b["bias_params"], "shift": dict(zip(names, map(float, shift))),
-                     "shift_over_sigma": {n: float(x / s) if s > 0 else None for n, x, s in zip(names, shift, sig)}}
+        bias_meta = {"bias_params": b["bias_params"], "shift": dict(zip(names, map(float, shift), strict=False)),
+                     "shift_over_sigma": {n: float(x / s) if s > 0 else None for n, x, s in zip(names, shift, sig, strict=False)}}
     sacc_local = out["sacc_path"] if computed_on == "local" and os.path.isfile(out["sacc_path"]) else None
     if sacc_local:
         files.append(sacc_local)
 
-    metadata = {"computed_on": computed_on, "params": names, "fiducials": dict(zip(names, fid)),
+    metadata = {"computed_on": computed_on, "params": names, "fiducials": dict(zip(names, fid, strict=False)),
                 "sigma_no_prior": fom["sigma_no_prior"], "sigma_with_prior": fom["sigma_with_prior"],
                 "priors": priors, "fom": {"no_prior": fom["no_prior"], "with_prior": fom["with_prior"]},
                 "derived": fom["derived"], "fisher_bias": bias_meta,
@@ -1365,7 +1364,7 @@ def augur_compute_fisher(
         metadata["env_check"] = out["_env_check"]
     if out.get("_artifact_files"):
         metadata["remote_artifact_files"] = out["_artifact_files"]
-    sig_txt = ", ".join(f"{n}={s:.3g}" for n, s in zip(names, sig))
+    sig_txt = ", ".join(f"{n}={s:.3g}" for n, s in zip(names, sig, strict=False))
     msg = (f"Fisher matrix for {len(names)} parameters from {out['n_data_likelihood']} data points "
            f"({out['n_evaluations']} evaluations, {out.get('timing_s', {}).get('fisher', 0):.0f} s on {computed_on}). "
            f"Marginalised sigma (no prior): {sig_txt}.")
@@ -1388,7 +1387,7 @@ def augur_plot_fisher_contours(
     fisher_csvs: Annotated[list[str], Field(min_length=1, max_length=6, description="One or more fisher*.csv from augur_compute_fisher (overlaid; e.g. Y1 vs Y10, or without/with priors).")],
     params: Annotated[list[str] | None, Field(description="Parameter subset to show (order kept); None = all parameters of the first file (<= 8 recommended).")] = None,
     labels: Annotated[list[str] | None, Field(description="Legend label per file; None = the file's label header.")] = None,
-    confidence_levels: Annotated[list[float], Field(description="Ellipse confidence levels (2D), e.g. [0.68, 0.95].")] = [0.68, 0.95],
+    confidence_levels: Annotated[list[float], Field(description="Ellipse confidence levels (2D), e.g. [0.68, 0.95].")] = [0.68, 0.95],  # noqa: B006 - validate_call copies defaults per call
     fiducials: Annotated[dict[str, float] | None, Field(description="Override the ellipse centres (default: fiducials stored in the CSV header).")] = None,
     title: Annotated[str | None, Field()] = None,
 ) -> ArtifactResult:

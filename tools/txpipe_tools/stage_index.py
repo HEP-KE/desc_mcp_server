@@ -280,7 +280,7 @@ class _Resolver:
     def config_dict(self, node: ast.AST, module: str) -> dict:
         if isinstance(node, ast.Dict):
             out: dict = {}
-            for k, v in zip(node.keys, node.values):
+            for k, v in zip(node.keys, node.values, strict=False):
                 if k is None:  # **expr
                     out.update(self.config_dict(v, module) or {})
                 else:

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "desc": {
+      "command": "./run_server.sh",
+      "args": ["--transport", "stdio"]
+    }
+  }
+}

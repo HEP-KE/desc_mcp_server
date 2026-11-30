@@ -37,14 +37,14 @@ use the same chain count (Cobaya checkpoints one chain per process).
 
 import os
 
+from .firecrown_loglike import load_experiment, materialize_experiment, required_defaults
+
 # One MPI process per Cobaya chain, 8 cores each (CCL/CAMB are partly
 # OpenMP-threaded; a DES-Y1 3x2pt likelihood is memory-light). Conservative
 # on purpose: 4 chains fill a Polaris node (32 cores) and a quarter of a
 # Perlmutter CPU node; run_pack_kernel's tasks_per_node/cpus_per_task
 # override it. The wrapper mirrors this into DISPATCH_KERNELS.
 DISPATCH_MPI = {"main": {"tasks_per_node": 4, "cpus_per_task": 8}}
-
-from .firecrown_loglike import load_experiment, materialize_experiment, required_defaults
 
 _FACTORY_SRC = '''"""Firecrown likelihood factory written by desc-mcp-server (firecrown_run_chain)."""
 from firecrown.likelihood.factories import TwoPointExperiment

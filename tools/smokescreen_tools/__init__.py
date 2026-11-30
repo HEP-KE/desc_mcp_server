@@ -116,7 +116,7 @@ def smokescreen_conceal_datavector(
     shift_type: Annotated[Literal["add", "mult"], Field(description="Additive (recommended for 3x2pt) or multiplicative concealing factor.")] = "add",
     shift_distribution: Annotated[Literal["flat", "gaussian"], Field(description="How the hidden values are drawn from the ranges.")] = "flat",
     reference_cosmology: Annotated[CosmologyParams | None, Field(description="Reference cosmology theta_ref (None = vanilla LCDM). Its amplitude parameter must match the experiment's.")] = None,
-    nuisance: Annotated[dict[str, float], Field(description="Nuisance values held fixed for both theory evaluations (unspecified ones take neutral/firecrown defaults, as in firecrown_compute_loglike).")] = {},
+    nuisance: Annotated[dict[str, float], Field(description="Nuisance values held fixed for both theory evaluations (unspecified ones take neutral/firecrown defaults, as in firecrown_compute_loglike).")] = {},  # noqa: B006 - validate_call copies defaults per call
     output_format: Literal["same", "hdf5", "fits"] = "same",
     output_suffix: Annotated[str, Field(min_length=1, description="Suffix of the concealed file: <stem>_<suffix>.<ext>.")] = "concealed",
     encrypt_original: Annotated[bool, Field(description="Also write an encrypted copy of the original sacc (+ key) into output_dir; the original is kept.")] = False,

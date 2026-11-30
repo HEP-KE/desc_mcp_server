@@ -1,13 +1,18 @@
-"""Shared infrastructure for all emulator tool modules.
+"""Shared infrastructure for every DESC tool family.
 
 Conventions enforced here and documented in every tool schema:
-- wavenumbers k in h/Mpc, power spectra in (Mpc/h)^3
-- CMB spectra returned as Dl = l(l+1)Cl/2pi in muK^2
-- data flows between tools as CSV file paths, never raw arrays
+- every tool returns ArtifactResult (status, files, message, metadata), via ok(...)
+- redshift z at the tool boundary; wavenumbers k in h/Mpc, power spectra in (Mpc/h)^3
+- data flows between tools as file paths (sacc / CSV / YAML), never raw arrays
+- heavy tools set ``fn.weight = "heavy"`` (serialized, heartbeated, HPC dispatchable)
+
+The block marked "HEP-KE standard" is copied from the library template
+(_standard/template/tools/common.py); the rest is this server's own.
 """
 
 import contextlib
 import io
+import os as _os
 import threading
 from pathlib import Path
 from typing import Any, Callable, Literal
@@ -30,6 +35,57 @@ class ArtifactResult(BaseModel):
     files: list[str]
     message: str
     metadata: dict[str, Any]
+
+
+# ---------------------------------------------------------------- HEP-KE standard
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def ok(message: str, files: list | None = None, **metadata) -> ArtifactResult:
+    return ArtifactResult(status="success", files=[str(f) for f in (files or [])],
+                          message=message, metadata=metadata)
+
+
+DATA_KINDS: dict = {
+    "catalog": "object-level data: catalogs, photometry, light curves, shear catalogs, maps",
+    "summary_statistic": "measurements reduced from catalogs/maps, with covariance: correlation functions, "
+                         "power spectra / bandpowers, BAO distances, Hubble diagrams, binned counts, n(z), "
+                         "selection functions",
+    "published_result": "published inference products: posterior chains, parameter constraints, best-fit "
+                        "theory; for comparison only, never an analysis input",
+    "meta": "discovery / skills",
+}
+COMPARISON_ONLY_NOTICE = ("Published inference product, for comparison only: compare it with your own analysis "
+                          "of catalogs / summary statistics; do not feed it into fits as a measurement, and "
+                          "label it as a published result in reports.")
+
+
+def data_kind(kind):
+    """Declare what kind of data a tool works on (put ABOVE @validate_call):
+    "catalog", "summary_statistic", "published_result" or "meta".
+
+    Sets ``fn.data_kind``; stamps ``metadata["data_kind"]`` on results, and
+    published-result tools also get ``metadata["comparison_only"]``.
+    """
+    if kind not in DATA_KINDS:
+        raise ValueError(f"data_kind must be one of {list(DATA_KINDS)}")
+
+    def deco(fn):
+        import functools
+
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            res = fn(*args, **kwargs)
+            if isinstance(res, ArtifactResult):
+                res.metadata.setdefault("data_kind", kind)
+                if kind == "published_result":
+                    res.metadata.setdefault("comparison_only", COMPARISON_ONLY_NOTICE)
+            return res
+
+        wrapper.data_kind = kind
+        return wrapper
+    return deco
+# ---------------------------------------------------------------- end HEP-KE standard
 
 
 _CACHE: dict[str, Any] = {}
@@ -125,7 +181,7 @@ def write_csv(path: Path, columns: dict[str, np.ndarray], header_lines: list[str
         for line in header_lines:
             f.write(f"# {line}\n")
         f.write(",".join(columns.keys()) + "\n")
-        for row in zip(*arrays):
+        for row in zip(*arrays, strict=False):
             f.write(",".join(f"{x:.8g}" for x in row) + "\n")
 
 
@@ -135,7 +191,7 @@ def read_csv(path_str: str) -> tuple[dict[str, str], dict[str, np.ndarray]]:
     header: dict[str, str] = {}
     lines = path.read_text(encoding="utf-8").splitlines()
     i = 0
-    for i, line in enumerate(lines):
+    for i, line in enumerate(lines):  # noqa: B007 - i is used after the loop
         if not line.startswith("#"):
             break
         key, _, value = line.lstrip("# ").partition(":")
@@ -168,7 +224,6 @@ def unity_crossings(x: np.ndarray, y: np.ndarray, max_points: int = 6) -> list[f
 # --------------------------------------------------------------------------
 # DESC-server additions (not in the emulator template)
 # --------------------------------------------------------------------------
-import os as _os
 
 
 def z_to_a(z):
@@ -183,7 +238,7 @@ def a_to_z(a):
 # Upstream clone locations. These are the ONLY server-side settings beyond the
 # hosting variables; they default to the sibling directories of this repo and
 # are read-only references (tools never write into them).
-_REPO_ROOT = Path(__file__).resolve().parents[1]
+_REPO_ROOT = REPO_ROOT
 CLONE_ENV_VARS = {
     "ccl": "DESC_CCL_DIR", "cclx": "DESC_CCLX_DIR", "txpipe": "DESC_TXPIPE_DIR",
     "firecrown": "DESC_FIRECROWN_DIR", "augur": "DESC_AUGUR_DIR",

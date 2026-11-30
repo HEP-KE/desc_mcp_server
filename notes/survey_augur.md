@@ -323,7 +323,7 @@ Augur's SRD covariances follow the firecrown/sacc convention `(src_j, lens_i)` f
 ## 6. Proposed MCP tool family `augur_*`
 
 All tools: JSON args, write to `output_dir`, return `{status, files, message, metadata}`
-(template `cosmic_emulator_server/tools/common.py`: `ArtifactResult`, `resolve_outdir`,
+(template `cosmo-emulator-server/tools/common.py`: `ArtifactResult`, `resolve_outdir`,
 `write_csv`, `param_slug`). Units in every docstring: `ndens` [arcmin^-2], `kmax` [Mpc^-1],
 `ell` dimensionless, `m_nu` [eV], Fisher in parameter units^-2.
 

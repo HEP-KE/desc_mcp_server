@@ -7,7 +7,7 @@ We start with 4 packages: CCL, TXPipe, firecrown, augur. Absolutely no changes t
 
 We may need to see some good examples of these packages working together too. 
 
-(2) Start building the MCP server wrapper. We should be able to run the codes in HPCs -- so the dispatch branch in /Users/nesar/Projects/Tutorials/cosmic_emulator_server is a good template - follow this as much as possible. We should be able to run codes on HPCs as needed. The wrapper tools should have sufficient information. 
+(2) Start building the MCP server wrapper. We should be able to run the codes in HPCs -- so the dispatch branch in /Users/nesar/Projects/Tutorials/cosmo-emulator-server is a good template - follow this as much as possible. We should be able to run codes on HPCs as needed. The wrapper tools should have sufficient information. 
 
 The MCP server should also have server-side skills -- these should be helpful for making pipelines work that use the combination of tools.
 

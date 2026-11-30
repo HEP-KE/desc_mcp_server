@@ -674,19 +674,19 @@ def sacc_attach_gaussian_covariance(
     dl = _delta_ell_per_point(s, ell_edges)
     n = len(s.data)
     cov = np.zeros((n, n))
-    ell_index = {float(l): k for k, l in enumerate(ell_grid)}
+    ell_index = {float(ell): k for k, ell in enumerate(ell_grid)}
     by_ell: dict[float, list[int]] = {}
-    for i, l in enumerate(ells_all):
-        by_ell.setdefault(float(l), []).append(i)
-    for l, idx in by_ell.items():
-        k = ell_index[l]
+    for i, ell in enumerate(ells_all):
+        by_ell.setdefault(float(ell), []).append(i)
+    for ell, idx in by_ell.items():
+        k = ell_index[ell]
         for i in idx:
             a, b = s.data[i].tracers[0], s.data[i].tracers[1]
             for j in idx:
                 if j < i:
                     continue
                 c, d_ = s.data[j].tracers[0], s.data[j].tracers[1]
-                nmodes = (2.0 * l + 1.0) * 0.5 * (dl[i] + dl[j]) * f_sky
+                nmodes = (2.0 * ell + 1.0) * 0.5 * (dl[i] + dl[j]) * f_sky
                 val = (c_tot(a, c, k) * c_tot(b, d_, k) + c_tot(a, d_, k) * c_tot(b, c, k)) / nmodes
                 cov[i, j] = cov[j, i] = val
     s.add_covariance(cov, overwrite=True)

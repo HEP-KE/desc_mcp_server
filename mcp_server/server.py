@@ -4,18 +4,24 @@ import importlib
 import inspect
 import os
 import time
-from pathlib import Path
 import tomllib
+from pathlib import Path
 from typing import Literal
 
 from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 
-from mcp_server.dispatch import CALL_OUTPUT_DIR
+if (Path(__file__).with_name("dispatch.py")).exists():
+    # HPC-capable server: the dispatch module owns the per-call output dir
+    from mcp_server.dispatch import CALL_OUTPUT_DIR
+else:  # server without HPC dispatch (hpc = false in [tool.mcp-server])
+    from contextvars import ContextVar
+
+    CALL_OUTPUT_DIR: ContextVar[str | None] = ContextVar("call_output_dir", default=None)
 
 Transport = Literal["stdio", "streamable-http"]
 
-# Hosted deployments set these (same convention as the cosmic/spectra/gaia servers):
+# Hosted deployments set these (same convention across every HEP-KE MCP server):
 #   MCP_OUTPUT_ROOT   e.g. /srv/artifacts — every output_dir an agent passes
 #                     is remapped under this directory
 #   MCP_ARTIFACT_URL  e.g. https://files.example.org — returned messages then
@@ -94,7 +100,7 @@ async def acquire_heavy(ctx, label: str, heartbeat_s: float | None = None, kind:
         try:
             await asyncio.wait_for(lock.acquire(), timeout=period)
             break
-        except asyncio.TimeoutError:
+        except TimeoutError:
             if ctx is None:
                 continue
             waited = int(time.monotonic() - started)
@@ -217,37 +223,19 @@ def load_tool_modules():
             for name in configured_tool_module_names()]
 
 
-INSTRUCTIONS = (
-    "LSST DESC cosmology server: the public DESC analysis stack as tools. "
-    "Families: ccl_* (pyccl theory: distances, growth, P(k), angular C_ell, "
-    "correlation functions, halo model, LSST SRD n(z)); sacc_* (the data-vector "
-    "file format shared by every DESC code: inspect, convert, prepare for "
-    "likelihoods, attach covariances); firecrown_* (likelihoods: build an "
-    "experiment from a sacc file + systematics, log-likelihood, theory data "
-    "vectors, parameter scans, chains); augur_* (Fisher forecasts for LSST "
-    "Y1/Y10 3x2pt); txpipe_* (the DESC 3x2pt measurement pipeline: stage "
-    "catalog, compose and validate pipelines, run them locally or on a "
-    "facility); tjpcov_* (analysis-grade covariances for a sacc file: "
-    "Gaussian f_sky or NaMaster mode-coupled, super-sample and connected "
-    "non-Gaussian terms, real space); namaster_* (pseudo-C_ell bandpowers "
-    "from masked HEALPix maps -> sacc with windows, mask properties, "
-    "simulated test maps); smokescreen_* (data-vector concealment/blinding "
-    "through a firecrown likelihood, file encryption - never reveals the "
-    "hidden shift). Start with list_desc_packages, then describe_desc_tool_family "
-    "for the family you need. The server carries skills (named multi-tool "
-    "recipes): call list_desc_skills, and when a task matches one, "
-    "load_desc_skill and follow it. Conventions: redshift z (never scale "
-    "factor) at the tool boundary; k in h/Mpc and P(k) in (Mpc/h)^3 unless a "
-    "tool's k_units says otherwise; theta in arcmin; parameter names are "
-    "firecrown's (Omega_c, Omega_b, h, n_s, sigma8 or A_s, w0, wa, m_nu; "
-    "nuisance src0_delta_z, lens0_bias, ia_bias ...) - use "
-    "convert_cosmology_names to translate. Tools that write files take an "
-    "output_dir and return structured artifact metadata; pass file paths "
-    "between tools, never raw arrays. Heavy tools (Fisher, chains, TXPipe "
-    "pipelines) can run on ALCF/NERSC through the hep-genesis dispatch engine; "
-    "this server holds no facility credentials or project settings - those "
-    "belong to the client."
-)
+def server_config() -> dict:
+    """The [tool.mcp-server] table: name, skill_prefix, port, hpc, tags,
+    instructions_file, tool_modules (see _standard/STANDARD.md)."""
+    return tomllib.loads(pyproject_toml().read_text(encoding="utf-8"))["tool"]["mcp-server"]
+
+
+def _instructions() -> str:
+    cfg = server_config()
+    text = cfg.get("instructions", "")
+    path = cfg.get("instructions_file")
+    if path:
+        text = (pyproject_toml().parent / path).read_text(encoding="utf-8").strip()
+    return text
 
 
 def create_server(*, host: str = "127.0.0.1", port: int = 8000) -> FastMCP:
@@ -256,7 +244,7 @@ def create_server(*, host: str = "127.0.0.1", port: int = 8000) -> FastMCP:
         transport_security = TransportSecuritySettings(
             enable_dns_rebinding_protection=False)
 
-    instructions = INSTRUCTIONS
+    instructions = _instructions()
     if OUTPUT_ROOT:
         instructions += (
             f" This is a hosted server: all output files are stored under "
@@ -266,7 +254,7 @@ def create_server(*, host: str = "127.0.0.1", port: int = 8000) -> FastMCP:
         )
 
     mcp = FastMCP(
-        "DESC Cosmology MCP Server",
+        server_config().get("name", "Science MCP Server"),
         instructions=instructions,
         host=host,
         port=port,
@@ -284,7 +272,11 @@ def create_server(*, host: str = "127.0.0.1", port: int = 8000) -> FastMCP:
             if not inspect.iscoroutinefunction(tool_function):
                 # heavy / dispatchable / light: each class serialized, all off the loop
                 tool_function = offload_heavy(tool_function, getattr(tool_function, "weight", "light"))
-            mcp.tool()(tool_function)
+            if getattr(tool_function, "data_kind", None) == "published_result":
+                mcp.tool(description="[Published result - for comparison only] "
+                         + inspect.cleandoc(tool_function.__doc__ or ""))(tool_function)
+            else:
+                mcp.tool()(tool_function)
 
     register_skill_prompts(mcp)
     return mcp
@@ -293,8 +285,8 @@ def create_server(*, host: str = "127.0.0.1", port: int = 8000) -> FastMCP:
 def register_skill_prompts(mcp: FastMCP) -> None:
     """Expose every skills/*.md file as a native MCP prompt.
 
-    The skills are primarily served through the list_desc_skills /
-    load_desc_skill tools (which every MCP client supports); registering
+    The skills are primarily served through the list_skills /
+    load_skill tools (which every MCP client supports); registering
     them as prompts as well lets prompt-capable clients surface the same
     recipes in their UI with zero tool calls.
     """

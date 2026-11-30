@@ -20,3 +20,10 @@ output/
 # environment built by scripts/env.sh (never committed; rebuild from tools/env/conda-lock.yml)
 .mcp-env/
 .micromamba/
+
+# uv environment (light, pip-only slice; see ENVIRONMENT.md) and build outputs
+.venv/
+.ruff_cache/
+build/
+dist/
+*.part

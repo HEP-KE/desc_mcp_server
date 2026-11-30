@@ -149,7 +149,7 @@ def _data_vector_rows(S, lk):
             idx = S.indices(data_type=dtype, tracers=(tr1, tr2))
             ells, cls = S.get_ell_cl(dtype, tr1, tr2)
             kept_ells = kept.get((tr1, tr2), kept.get((tr2, tr1)))
-            for j, (ell, cl) in enumerate(zip(ells, cls)):
+            for j, (ell, cl) in enumerate(zip(ells, cls, strict=False)):
                 in_lk = True
                 if kept_ells is not None:
                     in_lk = bool(np.any(np.isclose(kept_ells, ell, rtol=1e-6)))
@@ -264,7 +264,7 @@ def main(params: dict) -> dict:
 
     priors = {}
     if an.gprior_pars is not None:
-        priors = {str(p): float(s) for p, s in zip(an.gprior_pars, an.gpriors)}
+        priors = {str(p): float(s) for p, s in zip(an.gprior_pars, an.gpriors, strict=False)}
     method = an.derivative_method
     n_par = len(var_pars)
     if "5pt" in str(method):

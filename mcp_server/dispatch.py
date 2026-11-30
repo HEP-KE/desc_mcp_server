@@ -98,7 +98,11 @@ def _collect_kernel_manifest() -> dict:
             module = importlib.import_module(name)
         except Exception:  # noqa: BLE001 - manifest stays useful without a family
             continue
-        kernels.update(getattr(module, "DISPATCH_KERNELS", {}) or {})
+        for key, entry in (getattr(module, "DISPATCH_KERNELS", {}) or {}).items():
+            # lock-/env-kernels need no node-side pip installs (the pack's
+            # conda lock or the user's env_setup supplies the stack): say so
+            # explicitly, as every HEP-KE manifest entry carries pip_deps
+            kernels[key] = {"pip_deps": [], **entry}
     return kernels
 
 

@@ -26,7 +26,6 @@ import json
 import os
 import subprocess
 import sys
-import textwrap
 from pathlib import Path
 
 # Directory that contains the ``tools`` package: <job dir> on a facility
@@ -127,7 +126,6 @@ def start_in_background(env_setup: str | None, inner: str, params: dict,
     The result file appears when the run ends ({"ok": ..}); stdout/stderr
     go to the log file. Local long runs only - on a facility the job IS the
     background."""
-    import sys
     import time
 
     if not inner.replace("_", "").isalnum():
@@ -175,7 +173,8 @@ def run_in_env(env_setup: str, inner: str, params: dict,
                               text=True, timeout=timeout_s)
     except subprocess.TimeoutExpired:
         return f"Error: inner script {inner} exceeded {timeout_s}s under env_setup={env_setup!r}."
-    tail = lambda s: "\n".join((s or "").splitlines()[-40:])
+    def tail(s):
+        return "\n".join((s or "").splitlines()[-40:])
     if not os.path.exists(result_path):
         return ("Error: inner script wrote no result (environment activation or import "
                 f"failed?). exit={proc.returncode}\nSTDOUT:\n{tail(proc.stdout)}\n"

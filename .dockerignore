@@ -16,3 +16,5 @@ notes
 .pytest_cache
 *.bak
 .DS_Store
+.venv
+.ruff_cache

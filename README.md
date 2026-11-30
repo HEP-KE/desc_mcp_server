@@ -1,5 +1,8 @@
 # desc-mcp-server
 
+[![CI](https://github.com/HEP-KE/desc_mcp_server/actions/workflows/ci.yml/badge.svg)](https://github.com/HEP-KE/desc_mcp_server/actions/workflows/ci.yml)
+`analysis` `cosmology` `HPC`  ·  part of the [HEP-KE MCP server library](https://hep-ke.github.io/hep-servers/)
+
 MCP server exposing the public **LSST DESC** cosmology stack as agent tools:
 [CCL](https://github.com/LSSTDESC/CCL) theory predictions,
 [sacc](https://github.com/LSSTDESC/sacc) data vectors,
@@ -8,7 +11,7 @@ MCP server exposing the public **LSST DESC** cosmology stack as agent tools:
 [TXPipe](https://github.com/LSSTDESC/TXPipe) measurement pipelines,
 [TJPCov](https://github.com/LSSTDESC/TJPCov) covariances,
 [NaMaster](https://github.com/LSSTDESC/NaMaster) pseudo-C_ell measurements and
-[Smokescreen](https://github.com/LSSTDESC/Smokescreen) data-vector concealment — 54
+[Smokescreen](https://github.com/LSSTDESC/Smokescreen) data-vector concealment — 58
 tools in ten families, with server-side skills for the multi-tool pipelines
 and optional execution of the heavy steps on ALCF Polaris / NERSC Perlmutter
 through the [hep-genesis](https://github.com/HEP-KE/hep-genesis-agent)
@@ -19,39 +22,67 @@ clones next to this repo); every line of glue lives here, so the DESC codes
 can keep evolving underneath.
 
 Companion documents:
-- [`ENVIRONMENT.md`](ENVIRONMENT.md) — how the single `desc-mcp` Python
-  environment is assembled, the version pins and why, why TXPipe lives
+- [`ENVIRONMENT.md`](ENVIRONMENT.md) — how the `desc-mcp` Python
+  environment (and the light uv `.venv`) is assembled, the version pins and why, why TXPipe lives
   elsewhere, and the facility environments a user can choose
 - [`notes/DESIGN.md`](notes/DESIGN.md) — the design decisions, with the
   package surveys that back them in `notes/survey_*.md`
 
-## Quick start
+## At a glance
 
-```bash
-bash scripts/env.sh                       # micromamba + .mcp-env/ from tools/env/conda-lock.yml (~5 min), then 10 env checks
-.mcp-env/bin/python -m pytest tests/ -q       # in-process tool tests
-.mcp-env/bin/python tests/smoke_server.py     # every family through a live MCP session
-.mcp-env/bin/python -m mcp_server             # stdio transport
-.mcp-env/bin/python -m mcp_server --transport streamable-http --port 8000   # HTTP
-```
+| | |
+|---|---|
+| Category | analysis |
+| Domain | cosmology |
+| HPC dispatch | yes (IRI + Globus via hep-genesis; pack carries its own conda lock and container image) |
+| Skill prefix | `desc` (`list_desc_skills`, `load_desc_skill`) |
+| Default port | `8004` (streamable-http; the systemd example and the container pin `--port 8008` explicitly) |
+| Hosted endpoint | none listed here (self-hosting recipe: "Install and run" -> Hosting) |
+| Environment | micromamba `.mcp-env/` from `tools/env/conda-lock.yml` (environment of record); uv `.venv/` for CI and the light tools - see [`ENVIRONMENT.md`](ENVIRONMENT.md) |
 
-No conda needed: the environment is the exact set of versions in
-`tools/env/conda-lock.yml` (source: `tools/env/environment.yml`; change it and
-run `bash scripts/env.sh --relock`). The same lock ships inside the dispatch
-pack and is built on the compute node, so what runs here runs there.
+## The science
 
-Register with Claude Code / Claude Desktop (stdio, local):
+The server covers the LSST DESC static-probe analysis chain end to end:
+theory (CCL) -> data vectors (sacc) -> measurement (TXPipe, NaMaster) ->
+covariance (TJPCov, Gaussian Knox) -> likelihood and inference (firecrown,
+Cobaya) -> forecasts (augur Fisher) -> blinding (Smokescreen).
 
-```bash
-claude mcp add desc -- $(pwd)/.mcp-env/bin/python -m mcp_server
-```
+Conventions every tool follows: redshift `z` at the boundary (never scale
+factor); `k` in h/Mpc and P(k) in (Mpc/h)^3 unless a tool's `k_units` says
+otherwise; `theta` in arcmin; parameter names are firecrown's (`Omega_c`,
+`Omega_b`, `h`, `n_s`, `sigma8` or `A_s`, `w0`, `wa`, `m_nu`; nuisance
+`src0_delta_z`, `lens0_bias`, `ia_bias`, ...). One `cosmology` object (with
+presets `vanilla`, `planck18`, `desc_srd`) is accepted by every family. Files,
+not arrays, flow between tools; every file-writing tool takes `output_dir`
+and returns `{status, files, message, metadata}`.
 
-(Claude Desktop: add the same command and args to `claude_desktop_config.json`,
-with `"cwd"` set to this directory.) Or point any MCP client — including the
-hep-genesis-agent desktop app's server list — at the HTTP endpoint
-(`http://host:8000/mcp`).
+### Design principles
 
-## Tool families
+- **Packages untouched**: nothing under `CCL/`, `CCLX/`, `TXPipe/`,
+  `firecrown/`, `augur/` or `external/` (TJPCov, NaMaster, Smokescreen, sacc,
+  ceci, ...) is modified; the server reads them (example data, n(z) tables,
+  stage metadata) and installs them from copies. Upstream quirks are worked
+  around in the server (e.g. TJPCov's real-space block ordering, NaMaster
+  windows vs TJPCov's f_sky binning), never patched in the clones.
+- **One cosmology object, firecrown's names**: the same `cosmology` JSON
+  feeds CCL, firecrown and augur; `convert_cosmology_names` translates to
+  Cobaya, CosmoSIS and the emulator server.
+- **sacc is the contract between families**: TXPipe writes it, CCL and augur
+  generate it, firecrown reads it. `sacc_prepare_for_firecrown` bridges the
+  one naming mismatch (TXPipe `source_i/lens_i` vs firecrown `src{i}/lens{i}`).
+- **Compose, validate, then run**: every heavy step is preceded by
+  millisecond-scale validation (YAML, parameter completeness, DAG checks) so a
+  bad request never costs queue time.
+- **Kernel/wrapper split**: heavy computations live in kernels that are
+  JSON-safe and runnable on a facility node; wrappers handle files, labels,
+  plots and metadata wherever the server runs.
+- **Files, not arrays**: CSV / sacc / PNG artifacts with provenance headers;
+  only paths and quotable summaries pass through the LLM context.
+
+## Tools
+
+58 tools in ten families (`describe_desc_tool_family` lists each family's
+tools with their weight and caveats at run time).
 
 | Family | Tools | Backed by |
 |---|---|---|
@@ -66,16 +97,7 @@ hep-genesis-agent desktop app's server list — at the HTTP endpoint
 | smokescreen | `smokescreen_conceal_datavector`, `smokescreen_inspect`, `smokescreen_encrypt_file`, `smokescreen_decrypt_file` | smokescreen 1.5.6 over the firecrown family's experiment YAML; never deletes originals, never records the hidden shift |
 | dispatch | `set_dispatch`, `get_dispatch`, `auth_status`, `export_dispatch_pack` | hep-genesis engine (IRI + Globus) |
 
-Conventions every tool follows: redshift `z` at the boundary (never scale
-factor); `k` in h/Mpc and P(k) in (Mpc/h)^3 unless a tool's `k_units` says
-otherwise; `theta` in arcmin; parameter names are firecrown's (`Omega_c`,
-`Omega_b`, `h`, `n_s`, `sigma8` or `A_s`, `w0`, `wa`, `m_nu`; nuisance
-`src0_delta_z`, `lens0_bias`, `ia_bias`, ...). One `cosmology` object (with
-presets `vanilla`, `planck18`, `desc_srd`) is accepted by every family. Files,
-not arrays, flow between tools; every file-writing tool takes `output_dir`
-and returns `{status, files, message, metadata}`.
-
-## Skills (server-side, client-agnostic)
+## Skills
 
 The server carries its own skills — named multi-tool recipes in
 [`skills/`](skills/) (markdown with a small frontmatter header), served both
@@ -93,6 +115,103 @@ through `list_desc_skills` / `load_desc_skill` and as native MCP prompts.
 | `maps-to-likelihood` | masked maps (or a simulated test bed) -> NaMaster bandpowers with windows -> TJPCov covariance -> firecrown chi2, with the binning/noise cross-checks |
 | `conceal-datavector` | Smokescreen concealment protocol: validate the likelihood, choose ranges and a seed, conceal, record, encrypt the original, analyse the concealed file |
 | `hpc-dispatch-handoff` | run the heavy kernels on ALCF/NERSC through the client's hep-genesis facility tools |
+
+## Install and run
+
+The full DESC stack is a conda-forge environment (firecrown, TJPCov, NaMaster
+are not on PyPI), built with micromamba - no conda needed on the machine:
+
+```bash
+git clone https://github.com/HEP-KE/desc_mcp_server.git desc-mcp-server && cd desc-mcp-server
+bash scripts/env.sh                       # micromamba + .mcp-env/ from tools/env/conda-lock.yml (~5 min), then 10 env checks
+.mcp-env/bin/python -m mcp_server         # stdio transport
+.mcp-env/bin/python -m mcp_server --transport streamable-http --port 8004   # URL endpoint at http://127.0.0.1:8004/mcp
+```
+
+No conda needed: the environment is the exact set of versions in
+`tools/env/conda-lock.yml` (source: `tools/env/environment.yml`; change it and
+run `bash scripts/env.sh --relock`). The same lock ships inside the dispatch
+pack and is built on the compute node, so what runs here runs there.
+
+The standard uv environment is the light slice (meta, dispatch, TXPipe
+composition; add `--extra ccl` for the `ccl_*` and `sacc_*` families):
+
+```bash
+uv sync                                  # .venv from uv.lock
+./run_server.sh                          # stdio, runs .venv (light tools only)
+./run_server.sh --transport streamable-http --port 8004
+```
+
+The upstream reference clones (`CCL/`, `CCLX/`, `TXPipe/`, `firecrown/`,
+`augur/`, `external/`) live next to the code and are read-only; point
+`DESC_*_DIR` at them if they are elsewhere.
+
+### Hosting
+
+Same recipe as the other HEP-KE servers (a Linux box behind a reverse proxy):
+
+1. Clone, run `bash scripts/env.sh` (micromamba + `.mcp-env/` from the lock; no
+   conda on the box), keep the reference clones next to the repo (or point
+   `DESC_*_DIR` at them).
+2. Run `.mcp-env/bin/python -m mcp_server --transport streamable-http --port 8008` under
+   systemd bound to localhost — `deploy/desc-mcp.service.example` is a
+   complete unit — with `MCP_PUBLIC=1`, `MCP_OUTPUT_ROOT=/srv/artifacts`,
+   `MCP_ARTIFACT_URL=https://files.example.org`.
+3. TLS reverse proxy in front: one route to the server port, one static file
+   server on `MCP_OUTPUT_ROOT`.
+4. After every deploy: `.mcp-env/bin/python tests/smoke_tools.py <url>` (every family through the live endpoint).
+
+The hosted server needs **no** facility sign-in, project, or environment
+settings and ships no example data; see the next section.
+
+**Container alternative (same environment, one command).** The image
+`ghcr.io/nesar/desc-mcp` carries the MPICH variant of the lock
+(`tools/env/conda-lock-image.yml`) plus the server; its tag is the lock's hash
+(`<sha12>-u24-cpu`: lock hash + base OS ubuntu 24.04, also `latest`). It is the only way to run this server on
+Windows (via Docker Desktop/WSL2) and the same image runs the dispatched
+kernels on Perlmutter (podman-hpc) and Polaris (apptainer) when the client's
+hep-genesis engine has the container carrier enabled.
+
+```bash
+docker run -d --name desc-mcp -p 127.0.0.1:8008:8008 \
+  -e MCP_PUBLIC=1 -e MCP_ARTIFACT_URL=https://files.example.org/desc \
+  -v /srv/artifacts/desc:/srv/artifacts ghcr.io/nesar/desc-mcp:latest
+python tests/smoke_tools.py http://127.0.0.1:8008/mcp
+```
+
+The image ships no upstream clones, so the tools that read example data or
+stage metadata from them (`txpipe_*`, `augur_generate_forecast_config`,
+`firecrown_list_examples`) answer "clone not available" until you mount one:
+`-v /srv/clones/TXPipe:/clones/TXPipe -e DESC_TXPIPE_DIR=/clones/TXPipe`
+(same for `DESC_AUGUR_DIR`, `DESC_FIRECROWN_DIR`, ...). Everything else
+(`tests/smoke_tools.py`: 34/38 calls, the 4 failures are exactly those) works
+without them.
+
+Build/test/push it yourself with `bash scripts/image.sh [--relock] [--test] [--push]`
+(`--save DIR` writes a `docker save` tar for registry-less facilities:
+`apptainer build x.sif docker-archive://x.tar`). The image has no
+ENTRYPOINT on purpose (podman-hpc's `--mpi` module and the engine's
+`<image> python runner.py` both need a bare command); `docker run <image>`
+starts the server through CMD.
+
+## Connect a client
+
+Claude Code, full DESC stack (recommended):
+
+```bash
+claude mcp add desc -- $(pwd)/.mcp-env/bin/python -m mcp_server
+```
+
+The committed `.mcp.json` uses the generic `./run_server.sh` launcher, which
+runs the uv `.venv` (light tools only); replace its command with
+`.mcp-env/bin/python` and args `["-m", "mcp_server"]` for the full stack.
+(Claude Desktop: add the same command and args to `claude_desktop_config.json`,
+with `"cwd"` set to this directory.) Or point any MCP client - including the
+hep-genesis-agent desktop app's server list - at the HTTP endpoint
+(`http://host:8004/mcp`).
+
+Claude Desktop, Codex, ChatGPT, Antigravity and hep-genesis-agent: see
+[the library site](https://hep-ke.github.io/hep-servers/#connect).
 
 ## Example queries
 
@@ -152,77 +271,6 @@ polled with `firecrown_chain_status`, then summarised with
 19. **Large CCL grid (pip-kernel, no DESC environment needed)** — *"On Polaris, compute the non-Limber 3x2pt angular power spectra for the LSST Y10 SRD bins (5 source + 10 lens, ell 2–5000) with the CAMB transfer function and HMcode-2020 baryons on a 5×5 grid of (w0, wa), and report the largest Limber-vs-non-Limber fractional difference per bin pair at ell < 100."*
 20. **Cross-facility check** — *"Run the Y1 Fisher forecast with the SRD covariance on both Perlmutter and Polaris, confirm the hosts, and show that the marginalised errors agree to better than 1%."*
 
-## Design principles
-
-- **Packages untouched**: nothing under `CCL/`, `CCLX/`, `TXPipe/`,
-  `firecrown/`, `augur/` or `external/` (TJPCov, NaMaster, Smokescreen, sacc,
-  ceci, ...) is modified; the server reads them (example data, n(z) tables,
-  stage metadata) and installs them from copies. Upstream quirks are worked
-  around in the server (e.g. TJPCov's real-space block ordering, NaMaster
-  windows vs TJPCov's f_sky binning), never patched in the clones.
-- **One cosmology object, firecrown's names**: the same `cosmology` JSON
-  feeds CCL, firecrown and augur; `convert_cosmology_names` translates to
-  Cobaya, CosmoSIS and the emulator server.
-- **sacc is the contract between families**: TXPipe writes it, CCL and augur
-  generate it, firecrown reads it. `sacc_prepare_for_firecrown` bridges the
-  one naming mismatch (TXPipe `source_i/lens_i` vs firecrown `src{i}/lens{i}`).
-- **Compose, validate, then run**: every heavy step is preceded by
-  millisecond-scale validation (YAML, parameter completeness, DAG checks) so a
-  bad request never costs queue time.
-- **Kernel/wrapper split**: heavy computations live in kernels that are
-  JSON-safe and runnable on a facility node; wrappers handle files, labels,
-  plots and metadata wherever the server runs.
-- **Files, not arrays**: CSV / sacc / PNG artifacts with provenance headers;
-  only paths and quotable summaries pass through the LLM context.
-
-## Hosting
-
-Same recipe as the other HEP-KE servers (a Linux box behind a reverse proxy):
-
-1. Clone, run `bash scripts/env.sh` (micromamba + `.mcp-env/` from the lock; no
-   conda on the box), keep the reference clones next to the repo (or point
-   `DESC_*_DIR` at them).
-2. Run `.mcp-env/bin/python -m mcp_server --transport streamable-http` under
-   systemd bound to localhost — `deploy/desc-mcp.service.example` is a
-   complete unit — with `MCP_PUBLIC=1`, `MCP_OUTPUT_ROOT=/srv/artifacts`,
-   `MCP_ARTIFACT_URL=https://files.example.org`.
-3. TLS reverse proxy in front: one route to the server port, one static file
-   server on `MCP_OUTPUT_ROOT`.
-4. After every deploy: `python tests/smoke_server.py <url>`.
-
-The hosted server needs **no** facility sign-in, project, or environment
-settings and ships no example data; see the next section.
-
-**Container alternative (same environment, one command).** The image
-`ghcr.io/nesar/desc-mcp` carries the MPICH variant of the lock
-(`tools/env/conda-lock-image.yml`) plus the server; its tag is the lock's hash
-(`<sha12>-u24-cpu`: lock hash + base OS ubuntu 24.04, also `latest`). It is the only way to run this server on
-Windows (via Docker Desktop/WSL2) and the same image runs the dispatched
-kernels on Perlmutter (podman-hpc) and Polaris (apptainer) when the client's
-hep-genesis engine has the container carrier enabled.
-
-```bash
-docker run -d --name desc-mcp -p 127.0.0.1:8008:8008 \
-  -e MCP_PUBLIC=1 -e MCP_ARTIFACT_URL=https://files.example.org/desc \
-  -v /srv/artifacts/desc:/srv/artifacts ghcr.io/nesar/desc-mcp:latest
-python tests/smoke_server.py http://127.0.0.1:8008/mcp
-```
-
-The image ships no upstream clones, so the tools that read example data or
-stage metadata from them (`txpipe_*`, `augur_generate_forecast_config`,
-`firecrown_list_examples`) answer "clone not available" until you mount one:
-`-v /srv/clones/TXPipe:/clones/TXPipe -e DESC_TXPIPE_DIR=/clones/TXPipe`
-(same for `DESC_AUGUR_DIR`, `DESC_FIRECROWN_DIR`, ...). Everything else
-(`tests/smoke_server.py`: 34/38 calls, the 4 failures are exactly those) works
-without them.
-
-Build/test/push it yourself with `bash scripts/image.sh [--relock] [--test] [--push]`
-(`--save DIR` writes a `docker save` tar for registry-less facilities:
-`apptainer build x.sif docker-archive://x.tar`). The image has no
-ENTRYPOINT on purpose (podman-hpc's `--mpi` module and the engine's
-`<image> python runner.py` both need a bare command); `docker run <image>`
-starts the server through CMD.
-
 ## Run on HPC
 
 All facility access goes through the hep-genesis dispatch engine (IRI for
@@ -253,3 +301,58 @@ The `hpc-dispatch-handoff` skill walks an agent through it.
 sign-in, `set_dispatch("perlmutter")` makes the heavy tools dispatch
 themselves; env-kernel tools take `env_setup` as an argument. Do not use this
 mode on shared deployments.
+
+## Development and tests
+
+```bash
+# full stack (environment of record)
+.mcp-env/bin/python -m pytest -q -m "not network and not slow"   # every family in-process
+.mcp-env/bin/python tests/smoke_env.py                            # the 10 environment checks
+.mcp-env/bin/python tests/smoke_tools.py [url]                    # every family through a live MCP session (stdio or URL)
+
+# standard uv checks (what CI runs, on Python 3.11 and 3.12)
+uv sync --extra dev
+uv run ruff check .
+uv run pytest -m "not network and not slow"   # contract + science tests; tests whose DESC package is missing skip
+uv run pytest -m network                       # TXPipe example data + conda-lock packages still served (HEAD only)
+uv run python tests/smoke_server.py            # live stdio server: lists tools and prompts
+```
+
+Facility smoke tests (need a hep-genesis sign-in): `tests/smoke_chain_mpi.py`,
+`tests/smoke_chain_image.py`. Lock/image consistency: `tests/test_env_lock.py`,
+`tests/test_image_lock.py`.
+
+The generic files (`mcp_server/` except `dispatch.py` and `INSTRUCTIONS.md`,
+`tools/meta/`, `tests/test_contract.py`, `tests/smoke_server.py`, CI) come
+from the HEP-KE MCP server standard; do not edit them per server. This
+server's `mcp_server/dispatch.py` is the superset the standard's generic
+dispatch was derived from (container image manifest, env-kernels,
+`collect_kernel(wait_s)`), and is kept here on purpose.
+
+## Limitations
+
+- The full tool set needs the conda-forge environment (`.mcp-env/`); the uv
+  `.venv` and `./run_server.sh` serve every tool but the firecrown, augur,
+  TJPCov, NaMaster and Smokescreen calls answer with an install hint there.
+- TXPipe is composed and dispatched, never imported: running a pipeline
+  needs a separate TXPipe environment (`env_setup`), locally or on a facility.
+- Tools that read example data or stage metadata from the upstream clones
+  (`txpipe_*`, `augur_generate_forecast_config`, `firecrown_list_examples`)
+  need the clones (or `DESC_*_DIR`); the container image ships none.
+- NaMaster-coupled TJPCov covariance types need NaMaster 2.x (a facility
+  environment); the lock carries NaMaster 3.
+- Server-side dispatch (`set_dispatch`) needs the hep-genesis backend in the
+  server's environment; do not use it on shared deployments.
+
+## Citation and license
+
+This server: MIT (see [`LICENSE`](LICENSE)). The wrapped packages are
+BSD-3-Clause and keep their own citations (`list_desc_packages` returns them
+at run time); cite the ones you use through this server:
+
+- CCL: Chisari et al. 2019, ApJS 242, 2 (arXiv:1812.05995)
+- NaMaster: Alonso, Sanchez, Slosar et al. 2019, MNRAS 484, 4127 (arXiv:1809.09603)
+- Smokescreen: Loureiro et al. 2025 (JOSS); Muir et al. 2021 (blinding method)
+- TXPipe: Prat, Zuntz et al. (TXPipe framework paper); github.com/LSSTDESC/TXPipe
+- firecrown: github.com/LSSTDESC/firecrown (Vitenti, Zuntz et al.)
+- sacc, augur, TJPCov, ceci: github.com/LSSTDESC/{sacc, augur, TJPCov, ceci}

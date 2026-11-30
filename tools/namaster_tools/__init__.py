@@ -601,7 +601,7 @@ def namaster_compute_cls(
         nrow = int(np.ceil(n_p / ncol))
         with plt.rc_context(rc_params(11)):
             fig, axes = plt.subplots(nrow, ncol, figsize=(4.6 * ncol, 3.4 * nrow), squeeze=False, constrained_layout=True)
-            for ax, p in zip(axes.ravel(), res["pairs"]):
+            for ax, p in zip(axes.ravel(), res["pairs"], strict=False):
                 cl = np.asarray(p["cls"], float)
                 ax.plot(ell_eff, cl[0], "o", ms=4, label=p["components"][0])
                 if (p["a"], p["b"]) in theory_binned:

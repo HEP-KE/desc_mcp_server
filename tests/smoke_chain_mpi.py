@@ -35,7 +35,8 @@ def main(site: str, nodes: int, max_samples: int) -> int:
 
     sacc = ROOT / "firecrown" / "tests" / "sacc_data.hdf5"
     if not sacc.is_file():
-        print(f"missing {sacc} (firecrown clone with tests)"); return 2
+        print(f"missing {sacc} (firecrown clone with tests)")
+        return 2
     out = Path.home() / "hep-genesis" / "artifacts" / f"chain_mpi_{site}_{nodes}n_{time.strftime('%y%m%d_%H%M%S')}"
     out.mkdir(parents=True)
     fiducial = firecrown_list_examples().metadata["des_y1_fiducial"]

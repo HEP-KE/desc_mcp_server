@@ -30,7 +30,8 @@ def main(site: str, nodes: int, max_samples: int) -> int:
 
     sacc = Path(__import__("os").environ.get("DESC_FIRECROWN_DIR", ROOT / "firecrown")) / "tests" / "sacc_data.hdf5"
     if not sacc.is_file():
-        print(f"missing {sacc} (firecrown clone with tests; set DESC_FIRECROWN_DIR)"); return 2
+        print(f"missing {sacc} (firecrown clone with tests; set DESC_FIRECROWN_DIR)")
+        return 2
     out = Path.home() / "hep-genesis" / "artifacts" / f"chain_image_{site}_{nodes}n_{time.strftime('%y%m%d_%H%M%S')}"
     out.mkdir(parents=True)
     fiducial = firecrown_list_examples().metadata["des_y1_fiducial"]
@@ -48,7 +49,8 @@ def main(site: str, nodes: int, max_samples: int) -> int:
     print(f"[2] submitted after {t_submit:.0f}s: {sub.message[:500]}")
     pending = sub.metadata.get("pending")
     if not pending:
-        print("FAIL: no pending file (wait=False did not submit)"); return 1
+        print("FAIL: no pending file (wait=False did not submit)")
+        return 1
     rec = Path(sub.metadata["record"])
     r = json.loads(rec.read_text())
     print(f"    record {rec.name}: job {r.get('job_id')} carrier={r.get('carrier')} image={r.get('image')} "

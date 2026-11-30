@@ -1,31 +1,66 @@
+# HEP-KE MCP server CI (generic - copied verbatim; see _standard/STANDARD.md)
+#   test     every push/PR: lint, offline tests (contract + science), live stdio smoke test, on 3.11 and 3.12
+#   network  weekly + manual: tests that download public data (@pytest.mark.network)
+#   build    every push/PR: build sdist + wheel; on a v* tag, attach them to a GitHub release
 name: CI
-
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
-    branches: [main]
-
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - run: pip install ruff
-      - run: ruff check tools/ mcp_server/ tests/
-
   test:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: uv sync --locked --extra dev
+      - run: uv run ruff check .
+      - run: uv run pytest -m "not network and not slow" -v --tb=short
+      - run: uv run python tests/smoke_server.py
+
+  network:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.11"
-      - name: Install core dependencies
-        run: |
-          pip install -e ".[test]" 2>/dev/null || pip install pytest pydantic
-      - name: Run unit tests (tool-level, no heavy deps)
-        run: pytest tests/test_core.py tests/test_dispatch_pack.py tests/test_env_lock.py -v --tb=short
+          python-version: "3.12"
+      - run: uv sync --locked --extra dev
+      # exit code 5 = no network tests collected; that is fine for servers without downloads
+      - run: uv run pytest -m "network" -v --tb=short || [ $? -eq 5 ]
+
+  build:
+    if: github.event_name != 'schedule'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes --verify-tag

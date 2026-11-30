@@ -3,7 +3,7 @@
 Date: 2026-10-07. Inputs: the five surveys in this directory
 (`survey_ccl.md`, `survey_txpipe.md`, `survey_firecrown.md`, `survey_augur.md`,
 `survey_integration_env.md`) and the template server
-`~/Projects/Tutorials/cosmic_emulator_server` (branch `dispatch`).
+`~/Projects/Tutorials/cosmo-emulator-server` (branch `dispatch`).
 
 Constraints (from `instructions.txt`): the four package clones are read-only
 references; all code lives in this repo; only LSSTDESC-org repos are cloned;
@@ -140,7 +140,7 @@ TJPCov standalone covariance tool (augur's `cov_type: tjpcov` covers the forecas
 
 ## 4. HPC execution model
 
-Everything below is the template's model (`cosmic_emulator_server/mcp_server/dispatch.py`,
+Everything below is the template's model (`cosmo-emulator-server/mcp_server/dispatch.py`,
 hep-genesis `make-tools-dispatchable` contract R1–R5), unchanged. Access to ALCF Polaris and
 NERSC Perlmutter is **exclusively through the hep-genesis engine**: job submission over the IRI
 compute API, payload staging over Globus Transfer (or IRI `filesystem/upload` on NERSC), results
