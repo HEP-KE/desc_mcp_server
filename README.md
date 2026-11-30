@@ -1,7 +1,7 @@
 # desc-mcp-server
 
 [![CI](https://github.com/HEP-KE/desc_mcp_server/actions/workflows/ci.yml/badge.svg)](https://github.com/HEP-KE/desc_mcp_server/actions/workflows/ci.yml)
-`analysis` `cosmology` `HPC`  ·  part of the [HEP-KE MCP server library](https://hep-ke.github.io/hep-mcp-servers/)
+`analysis` `cosmology` `HPC`  ·  part of the [HEP-KE MCP server library](https://hep-ke.github.io/hep-servers/)
 
 MCP server exposing the public **LSST DESC** cosmology stack as agent tools:
 [CCL](https://github.com/LSSTDESC/CCL) theory predictions,
@@ -211,7 +211,7 @@ hep-genesis-agent desktop app's server list - at the HTTP endpoint
 (`http://host:8004/mcp`).
 
 Claude Desktop, Codex, ChatGPT, Antigravity and hep-genesis-agent: see
-[the library site](https://hep-ke.github.io/hep-mcp-servers/#connect).
+[the library site](https://hep-ke.github.io/hep-servers/#connect).
 
 ## Example queries
 

@@ -392,7 +392,7 @@ How TXPipe runs at NERSC today (`docs/src/nersc.rst`, `bin/nersc-test.sub`, `exa
   `inprogress_*` files and tail `log_dir/<Stage>.out`.
 
 **What the MCP server needs to submit a TXPipe pipeline as a facility job** (hep-genesis model, see
-`cosmic_emulator_server/mcp_server/dispatch.py`; `hep_genesis.iri.nersc.dispatch.run_on_perlmutter(job_name,
+`cosmo-emulator-server/mcp_server/dispatch.py`; `hep_genesis.iri.nersc.dispatch.run_on_perlmutter(job_name,
 files: dict[str,str], pip_deps, script_name='compute.py', result_file='results.json', duration, nodes, qos,
 constraint, artifact_dir)` and `run_codes_on_perlmutter(function, args, pip_deps, codes, duration, nodes, ...)`):
 
