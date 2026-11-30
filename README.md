@@ -1,6 +1,6 @@
 # desc-mcp-server
 
-[![CI](https://github.com/nesar/desc_mcp_server/actions/workflows/ci.yml/badge.svg)](https://github.com/nesar/desc_mcp_server/actions/workflows/ci.yml)
+[![CI](https://github.com/HEP-KE/desc_mcp_server/actions/workflows/ci.yml/badge.svg)](https://github.com/HEP-KE/desc_mcp_server/actions/workflows/ci.yml)
 `analysis` `cosmology` `HPC`  ·  part of the [HEP-KE MCP server library](https://hep-ke.github.io/hep-mcp-servers/)
 
 MCP server exposing the public **LSST DESC** cosmology stack as agent tools:
@@ -122,7 +122,7 @@ The full DESC stack is a conda-forge environment (firecrown, TJPCov, NaMaster
 are not on PyPI), built with micromamba - no conda needed on the machine:
 
 ```bash
-git clone https://github.com/nesar/desc_mcp_server.git desc-mcp-server && cd desc-mcp-server
+git clone https://github.com/HEP-KE/desc_mcp_server.git desc-mcp-server && cd desc-mcp-server
 bash scripts/env.sh                       # micromamba + .mcp-env/ from tools/env/conda-lock.yml (~5 min), then 10 env checks
 .mcp-env/bin/python -m mcp_server         # stdio transport
 .mcp-env/bin/python -m mcp_server --transport streamable-http --port 8004   # URL endpoint at http://127.0.0.1:8004/mcp
